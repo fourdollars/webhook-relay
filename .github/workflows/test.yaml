@@ -216,9 +216,11 @@ jobs:
           # C0: Auth=NO,  Secret=NO,  Key=NO
           C0_ID=$(echo -n "test-c0" | sha1sum | awk '{print $1}')
           
+          # Real test RSA keypair checked into tests/ (SPKI public + PKCS#8 private)
+          PUB_KEY="$(cat tests/public_key.pem)"
+
           # C1: Auth=NO,  Secret=NO,  Key=YES
           C1_ID=$(echo -n "test-c1" | sha1sum | awk '{print $1}')
-          C1_KEY="-----BEGIN PUBLIC KEY-----\nMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBALK1t33m\n-----END PUBLIC KEY-----"
           
           # C2: Auth=NO,  Secret=YES, Key=NO
           C2_ID=$(echo -n "test-c2" | sha1sum | awk '{print $1}')
@@ -231,12 +233,10 @@ jobs:
           # C4: Auth=NO,  Secret=YES, Key=YES
           C4_ID=$(echo -n "test-c4" | sha1sum | awk '{print $1}')
           C4_SEC="sec4"
-          C4_KEY="-----BEGIN PUBLIC KEY-----\nMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBALK1t33m\n-----END PUBLIC KEY-----"
           
           # C5: Auth=YES, Secret=NO,  Key=YES
           C5_ID=$(echo -n "test-c5" | sha1sum | awk '{print $1}')
           C5_AUTH="u5:p5"
-          C5_KEY="-----BEGIN PUBLIC KEY-----\nMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBALK1t33m\n-----END PUBLIC KEY-----"
           
           # C6: Auth=YES, Secret=YES, Key=NO
           C6_ID=$(echo -n "test-c6" | sha1sum | awk '{print $1}')
@@ -247,13 +247,11 @@ jobs:
           C7_ID=$(echo -n "test-c7" | sha1sum | awk '{print $1}')
           C7_SEC="sec7"
           C7_AUTH="u7:p7"
-          C7_KEY="-----BEGIN PUBLIC KEY-----\nMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBALK1t33m\n-----END PUBLIC KEY-----"
           
           # Save to ENV for later steps
           echo "C0_ID=$C0_ID" >> $GITHUB_ENV
           
           echo "C1_ID=$C1_ID" >> $GITHUB_ENV
-          echo "C1_KEY=$C1_KEY" >> $GITHUB_ENV
           
           echo "C2_ID=$C2_ID" >> $GITHUB_ENV
           echo "C2_SEC=$C2_SEC" >> $GITHUB_ENV
@@ -263,11 +261,9 @@ jobs:
           
           echo "C4_ID=$C4_ID" >> $GITHUB_ENV
           echo "C4_SEC=$C4_SEC" >> $GITHUB_ENV
-          echo "C4_KEY=$C4_KEY" >> $GITHUB_ENV
           
           echo "C5_ID=$C5_ID" >> $GITHUB_ENV
           echo "C5_AUTH=$C5_AUTH" >> $GITHUB_ENV
-          echo "C5_KEY=$C5_KEY" >> $GITHUB_ENV
           
           echo "C6_ID=$C6_ID" >> $GITHUB_ENV
           echo "C6_SEC=$C6_SEC" >> $GITHUB_ENV
@@ -276,18 +272,17 @@ jobs:
           echo "C7_ID=$C7_ID" >> $GITHUB_ENV
           echo "C7_SEC=$C7_SEC" >> $GITHUB_ENV
           echo "C7_AUTH=$C7_AUTH" >> $GITHUB_ENV
-          echo "C7_KEY=$C7_KEY" >> $GITHUB_ENV
           
           # Apply config
           juju config webhook-relay \
             channel0=$C0_ID \
-            channel1=$C1_ID key1="$C1_KEY" \
+            channel1=$C1_ID key1="$PUB_KEY" \
             channel2=$C2_ID secret2=$C2_SEC \
             channel3=$C3_ID auth3=$C3_AUTH \
-            channel4=$C4_ID secret4=$C4_SEC key4="$C4_KEY" \
-            channel5=$C5_ID auth5=$C5_AUTH key5="$C5_KEY" \
+            channel4=$C4_ID secret4=$C4_SEC key4="$PUB_KEY" \
+            channel5=$C5_ID auth5=$C5_AUTH key5="$PUB_KEY" \
             channel6=$C6_ID secret6=$C6_SEC auth6=$C6_AUTH \
-            channel7=$C7_ID secret7=$C7_SEC auth7=$C7_AUTH key7="$C7_KEY"
+            channel7=$C7_ID secret7=$C7_SEC auth7=$C7_AUTH key7="$PUB_KEY"
             
           juju wait-for application webhook-relay --timeout=5m
           echo "Server configured with 8 test channels"
@@ -326,7 +321,7 @@ jobs:
           juju config relay-client \
             url="http://${SERVER_IP}:3000/${{ env.C1_ID }}" \
             auth="" \
-            key="-----BEGIN PRIVATE KEY-----\nMIIBVgIBADANBgkqhkiG9w0BAQEFAASCAUAwggE8AgEAAkEAoR7M\n-----END PRIVATE KEY-----"
+            key="$(cat tests/private_key.pem)"
           juju wait-for application relay-client --timeout=5m
           sleep 5
           
@@ -391,7 +386,7 @@ jobs:
           juju config relay-client \
             url="http://${SERVER_IP}:3000/${{ env.C4_ID }}" \
             auth="" \
-            key="-----BEGIN PRIVATE KEY-----\nMIIBVgIBADANBgkqhkiG9w0BAQEFAASCAUAwggE8AgEAAkEAoR7M\n-----END PRIVATE KEY-----"
+            key="$(cat tests/private_key.pem)"
           juju wait-for application relay-client --timeout=5m
           sleep 5
           
@@ -414,7 +409,7 @@ jobs:
           juju config relay-client \
             url="http://${SERVER_IP}:3000/${{ env.C5_ID }}" \
             auth="${{ env.C5_AUTH }}" \
-            key="-----BEGIN PRIVATE KEY-----\nMIIBVgIBADANBgkqhkiG9w0BAQEFAASCAUAwggE8AgEAAkEAoR7M\n-----END PRIVATE KEY-----"
+            key="$(cat tests/private_key.pem)"
           juju wait-for application relay-client --timeout=5m
           sleep 5
           
@@ -458,7 +453,7 @@ jobs:
           juju config relay-client \
             url="http://${SERVER_IP}:3000/${{ env.C7_ID }}" \
             auth="${{ env.C7_AUTH }}" \
-            key="-----BEGIN PRIVATE KEY-----\nMIIBVgIBADANBgkqhkiG9w0BAQEFAASCAUAwggE8AgEAAkEAoR7M\n-----END PRIVATE KEY-----"
+            key="$(cat tests/private_key.pem)"
             
           juju wait-for application relay-client --timeout=5m
           
@@ -525,7 +520,7 @@ jobs:
           fi
           juju config relay-client \
             auth="${{ env.C7_AUTH }}" \
-            key="-----BEGIN PRIVATE KEY-----\nMIIBVgIBADANBgkqhkiG9w0BAQEFAASCAUAwggE8AgEAAkEAoR7M\n-----END PRIVATE KEY-----"
+            key="$(cat tests/private_key.pem)"
           juju wait-for application relay-client --timeout=5m
           echo "✅ Valid auth restored"
 
