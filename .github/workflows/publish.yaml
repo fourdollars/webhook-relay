@@ -9,18 +9,45 @@ on:
       channel:
         description: 'Charmhub channel to publish to'
         required: true
-        default: 'edge'
+        default: 'beta'
         type: choice
         options:
           - edge
           - beta
           - candidate
           - stable
+      revision:
+        description: 'Existing Charmhub revision to promote (leave empty to build, upload, and release from source)'
+        required: false
+        default: ''
+        type: string
 
 jobs:
+  release-revision:
+    name: Release Existing Revision
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.revision != ''
+    steps:
+      - name: Install charmcraft
+        run: sudo snap install charmcraft --classic
+
+      - name: Release revision to channel
+        env:
+          CHARMCRAFT_AUTH: ${{ secrets.CHARMCRAFT_AUTH }}
+          REVISION: ${{ inputs.revision }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          if ! [[ "$REVISION" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid revision '$REVISION': must be a positive integer"
+            exit 1
+          fi
+          charmcraft release webhook-relay --revision="$REVISION" --channel="$CHANNEL"
+          echo "::notice::Released webhook-relay revision $REVISION to $CHANNEL channel"
+
   build-and-publish:
     name: Build and Publish Charm
     runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_dispatch' || inputs.revision == ''
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

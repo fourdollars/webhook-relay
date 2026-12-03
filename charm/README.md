@@ -197,8 +197,8 @@ python -m pytest tests/
 ## CI/CD
 
 This charm includes GitHub Actions workflows for:
-- **Testing**: Runs linting, unit tests, and builds binaries
-- **Publishing**: Automatically publishes to Charmhub on tag pushes
+- **Testing & Edge Publishing (`test.yaml`)**: Runs linting, unit tests, Rust builds, charm packing, integration tests, and functional tests. On pushes to `main`, automatically uploads and releases the tested charm artifact to the `edge` channel once all tests pass.
+- **Channel Promotion & Release Publishing (`publish.yaml`)**: Promotes a specified Charmhub `revision` to `edge`/`beta`/`candidate`/`stable` via `workflow_dispatch`, or builds and publishes from source on `v*` tag pushes (or `workflow_dispatch` with an empty `revision`).
 
 ### Setting up Charmhub publishing
 

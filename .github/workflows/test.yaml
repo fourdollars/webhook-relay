@@ -733,3 +733,33 @@ jobs:
           [ -f /tmp/relayd.pid ] && kill $(cat /tmp/relayd.pid) 2>/dev/null || true
           [ -f /tmp/receiver.pid ] && kill $(cat /tmp/receiver.pid) 2>/dev/null || true
           [ -f /tmp/webhook-test/server.pid ] && kill $(cat /tmp/webhook-test/server.pid) 2>/dev/null || true
+
+  publish-edge:
+    name: Publish Charm to Edge
+    runs-on: ubuntu-latest
+    needs: [integration-test, functional-test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Download tested charm artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: webhook-relay-charm
+          path: charm/
+
+      - name: Install charmcraft
+        run: sudo snap install charmcraft --classic
+
+      - name: Upload and release charm to edge
+        working-directory: charm
+        env:
+          CHARMCRAFT_AUTH: ${{ secrets.CHARMCRAFT_AUTH }}
+        run: |
+          if [ -z "$CHARMCRAFT_AUTH" ]; then
+            echo "::notice::CHARMCRAFT_AUTH secret not configured; skipping automatic edge publish"
+            exit 0
+          fi
+          CHARM_FILE=$(ls *.charm | head -n 1)
+          REVISION=$(charmcraft upload "$CHARM_FILE" --format=json | jq -r .revision)
+          echo "Uploaded revision: $REVISION"
+          charmcraft release webhook-relay --revision="$REVISION" --channel=edge
+          echo "::notice::Charm published to edge channel (revision $REVISION)"
