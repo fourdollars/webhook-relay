@@ -12,6 +12,7 @@ This charm deploys the webhook-relay service in three operational modes:
 
 import base64
 import logging
+import os
 import re
 import socket
 import subprocess
@@ -38,6 +39,11 @@ MODE_COMPONENTS = {
 }
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 WILDCARD_HOSTS = {"0.0.0.0", "::", ""}
+JUJU_PROXY_ENV_MAP = (
+    ("JUJU_CHARM_HTTP_PROXY", "http_proxy"),
+    ("JUJU_CHARM_HTTPS_PROXY", "https_proxy"),
+    ("JUJU_CHARM_NO_PROXY", "no_proxy"),
+)
 
 
 class WebhookRelayCharm(CharmBase):
@@ -423,6 +429,15 @@ class WebhookRelayCharm(CharmBase):
     def _enabled_services(self):
         return [SERVICES[c] for c in MODE_COMPONENTS.get(self._stored.mode, ())]
 
+    def _juju_proxy_env_vars(self) -> list[str]:
+        """Collect non-empty Juju model proxy settings for outbound client calls."""
+        proxy_vars = []
+        for juju_var, env_name in JUJU_PROXY_ENV_MAP:
+            value = (os.environ.get(juju_var, "") or "").strip()
+            if value:
+                proxy_vars.append(f"{env_name}={value}")
+        return proxy_vars
+
     def _generate_webhook_service(self) -> str:
         """Generate systemd service file for webhook mode."""
         webhook_bin = Path(self.charm_dir) / "bin" / "webhook-relay"
@@ -493,7 +508,7 @@ WantedBy=multi-user.target
             cmd_args.extend(["--user", user, "--pass", password])
             logger.info("Configured SSE Basic Auth for relayd user '%s'", user)
 
-        env_vars = ["RUST_LOG=info"]
+        env_vars = ["RUST_LOG=info", *self._juju_proxy_env_vars()]
 
         return f"""[Unit]
 Description=Webhook Relay Client (relayd)

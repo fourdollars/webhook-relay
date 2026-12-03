@@ -389,6 +389,49 @@ class TestHybridMode(unittest.TestCase):
         )
         self.assertNotIn("webhook-relay.service", self._units())
 
+    def test_client_service_consumes_juju_proxy_env(self):
+        proxy_env = {
+            "JUJU_CHARM_HTTP_PROXY": "http://proxy.example.com:3128",
+            "JUJU_CHARM_HTTPS_PROXY": "http://proxy.example.com:3128",
+            "JUJU_CHARM_NO_PROXY": "127.0.0.1,localhost,::1,10.0.0.0/8",
+        }
+        with (
+            patch.dict("charm.os.environ", proxy_env, clear=False),
+            patch.object(
+                WebhookRelayCharm, "_configure_relayd_mode", return_value=True
+            ),
+        ):
+            self.harness.update_config(
+                {"mode": "client", "url": "https://relay.example.com/c"}
+            )
+
+        unit_text = (self.systemd / "webhook-relay-client.service").read_text()
+        self.assertIn('"http_proxy=http://proxy.example.com:3128"', unit_text)
+        self.assertIn('"https_proxy=http://proxy.example.com:3128"', unit_text)
+        self.assertIn('"no_proxy=127.0.0.1,localhost,::1,10.0.0.0/8"', unit_text)
+
+    def test_client_service_omits_empty_juju_proxy_env(self):
+        empty_env = {
+            "JUJU_CHARM_HTTP_PROXY": "",
+            "JUJU_CHARM_HTTPS_PROXY": "   ",
+            "JUJU_CHARM_NO_PROXY": "",
+        }
+        with (
+            patch.dict("charm.os.environ", empty_env, clear=False),
+            patch.object(
+                WebhookRelayCharm, "_configure_relayd_mode", return_value=True
+            ),
+        ):
+            self.harness.update_config(
+                {"mode": "client", "url": "https://relay.example.com/c"}
+            )
+
+        unit_text = (self.systemd / "webhook-relay-client.service").read_text()
+        self.assertIn('Environment="RUST_LOG=info"\n', unit_text)
+        self.assertNotIn("http_proxy=", unit_text)
+        self.assertNotIn("https_proxy=", unit_text)
+        self.assertNotIn("no_proxy=", unit_text)
+
 
 if __name__ == "__main__":
     unittest.main()

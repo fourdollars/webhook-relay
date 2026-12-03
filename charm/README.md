@@ -100,6 +100,10 @@ i.e. in `server` and `hybrid` modes.
 - `forward`: HTTP POST URL to forward webhook payloads (optional). If specified, decrypted webhook payloads will be POSTed to this URL instead of stdout. Ping events are never forwarded.
 - `key`: RSA private key for decryption (PEM format). When set, relayd only accepts encrypted events and rejects plaintext ones, so the channel must have a matching public key (`keyN`) on the server.
 
+#### Proxy support
+
+In `client` and `hybrid` modes, the charm automatically propagates non-empty Juju model proxy settings (`juju-http-proxy`, `juju-https-proxy`, `juju-no-proxy`, exposed to hooks as `JUJU_CHARM_HTTP_PROXY`, `JUJU_CHARM_HTTPS_PROXY`, and `JUJU_CHARM_NO_PROXY`) to `webhook-relay-client.service` as `http_proxy`, `https_proxy`, and `no_proxy`. No extra charm configuration is required when the model defines egress proxies.
+
 ## Channel Configuration
 
 The server mode supports up to 10 channels (0-9), each with its own:
